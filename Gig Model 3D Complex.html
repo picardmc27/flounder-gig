@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Laser Gig Flounder Model</title>
+<style>
+/* Layout: two live views on the left; a sticky instrument panel on the right with the reading on top and tabbed controls below. */
+:root{
+--bg:#eef2f5;--card:#fff;--tx:#17212b;--mut:#5b6876;--line:#d6dde4;--soft:#f3f6f9;--water:#5fb4e0;--grid:#8a7f6b;--laser:#12a632;--gig:#2d3b4d;--box:#3f7d3a;--acc:#1f5fa8;--ghost:#8b96a3;--btn:#eef2f6;--ok:#2e7d32;--bad:#c62828;--warn:#b26a00;--amber:#c47a00;
+--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1319;--card:#161f28;--tx:#e7edf3;--mut:#93a1b1;--line:#27333f;--soft:#1c2733;--water:#2f86b8;--grid:#7a705c;--laser:#4dff6a;--gig:#c6d3e2;--box:#5fae58;--acc:#6fb0f0;--ghost:#8d9aa9;--btn:#202b37;--ok:#66bb6a;--bad:#ef5350;--warn:#ffb74d;--amber:#ffba3c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1319;--card:#161f28;--tx:#e7edf3;--mut:#93a1b1;--line:#27333f;--soft:#1c2733;--water:#2f86b8;--grid:#7a705c;--laser:#4dff6a;--gig:#c6d3e2;--box:#5fae58;--acc:#6fb0f0;--ghost:#8d9aa9;--btn:#202b37;--ok:#66bb6a;--bad:#ef5350;--warn:#ffb74d;--amber:#ffba3c;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:14px;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:auto;display:flex;flex-direction:column;gap:14px}
+header h1{font-size:1.25rem;margin:0 0 2px;text-wrap:balance}
+header p{margin:0;color:var(--mut);font-size:.88rem;line-height:1.45;max-width:90ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+h2{font-size:.92rem;margin:0}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.vhead h2{margin-right:auto}
+canvas{width:100%;display:block;border-radius:8px}
+#cv{touch-action:none;cursor:grab}#cv:active{cursor:grabbing}#cv.moving{cursor:crosshair}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hint{font-size:.76rem;color:var(--mut);margin:8px 0 0;line-height:1.4}
+button{font:inherit;font-size:.8rem;padding:5px 11px;border:1px solid var(--line);background:var(--btn);color:var(--tx);border-radius:999px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed="true"]{background:var(--acc);border-color:var(--acc);color:var(--card)}
+.views{display:flex;flex-wrap:wrap;gap:6px}
+/* instrument panel */
+@media (min-width:901px){.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-gutter:stable}}
+.reading{display:flex;flex-direction:column;gap:10px}
+.rtop{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rtop .rlabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ms{min-height:calc(2*1.4em)}
+.rlabel{font-size:.74rem;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.big{font-family:var(--mono);font-size:2rem;font-weight:700;color:var(--acc);font-variant-numeric:tabular-nums;line-height:1.1}
+.chip{display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.chip.v-ok{border-color:var(--ok);color:var(--ok)}.chip.v-bad{border-color:var(--bad);color:var(--bad)}.chip.v-warn{border-color:var(--warn);color:var(--warn)}
+.verdict{padding:9px 10px;border-radius:8px;font-size:.84rem;line-height:1.4;border:1px solid var(--line);border-left-width:4px;min-height:calc(1.26rem + 4*1.176rem + 18px)}
+.verdict b{display:block;font-size:.9rem;margin-bottom:2px}
+.verdict.v-ok{border-left-color:var(--ok)}.verdict.v-bad{border-left-color:var(--bad)}.verdict.v-warn{border-left-color:var(--warn)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:.8rem}
+.kv span:nth-child(odd){color:var(--mut)}.kv span:nth-child(even){text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+details.more summary{cursor:pointer;font-size:.8rem;color:var(--acc);list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"▸ ";}details.more[open] summary::before{content:"▾ "}
+details.more .kv{margin-top:8px}
+.note{font-size:.76rem;color:var(--mut);line-height:1.4;margin:0}
+/* tabs */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--soft);padding:4px;border-radius:10px}
+.tabs button{border:0;border-radius:7px;background:transparent;padding:6px 4px;font-weight:600;color:var(--mut)}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--tx);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tabpanel{padding-top:4px}
+.tabpanel[hidden]{display:none}
+.grp{font-size:.72rem;font-weight:700;color:var(--mut);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.06em}
+.grp:first-child{margin-top:6px}
+.row{display:flex;align-items:center;gap:10px;margin-top:8px}.row label{width:124px;flex:none;font-size:.8rem;color:var(--mut)}.row input[type=range]{flex:1;min-width:0;accent-color:var(--acc)}.row b{width:58px;flex:none;text-align:right;font-family:var(--mono);font-size:.82rem;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.row select{flex:1;min-width:0;font:inherit;font-size:.82rem;padding:4px;border-radius:6px;border:1px solid var(--line);background:var(--btn);color:var(--tx)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:.82rem}
+.chks{display:flex;flex-wrap:wrap;gap:0 16px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+input:disabled{opacity:.45}
+.seg{display:flex;flex-direction:column;gap:6px;margin-top:8px;font-size:.8rem}
+.seg label{display:flex;gap:8px;align-items:flex-start;line-height:1.35}
+#lnk{width:100%;margin-top:8px;font:inherit;font-size:.78rem;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--btn);color:var(--tx)}
+.amber{color:var(--amber);font-weight:600}
+/* model notes */
+details.eq{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.86rem;line-height:1.55}
+details.eq summary{cursor:pointer;font-weight:600}
+details.eq p{margin:8px 0 0;max-width:110ch}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style></head><body><div class="wrap">
+<header><h1>Laser Scale-Bar Gig: Flounder Model</h1>
+<p>Two green line lasers, 16 in apart, fan out 30° and draw two lines across the bottom. A flounder that spans from line to line meets the 16 in minimum.</p></header>
+<div class="layout">
+<main class="col">
+<section class="card">
+<div class="vhead"><h2>3D view</h2><div class="views"><button data-v="iso">3D</button><button data-v="side">Side</button><button data-v="end">End</button><button data-v="top">Top</button><button id="mv" aria-pressed="false">Move gig</button></div></div>
+<canvas id="cv" tabindex="0" aria-label="3D view of the gig, water and bottom"></canvas>
+<p class="hint">Drag to orbit, scroll or pinch to zoom, tap the bottom to center the bar there. With the view focused, arrow keys slide the gig along and across the bar (½ in, Shift for 3 in) and [ ] turn it 1° (Shift for 5°). Water and gig height stay fixed as you tilt.</p>
+</section>
+<section class="card">
+<div class="vhead"><h2>Gigger’s-eye view</h2><label class="chk" style="margin:0"><input id="ov" type="checkbox" checked> 16 in ruler</label></div>
+<canvas id="ev"></canvas>
+<p class="hint">Ray-traced from your eye through the same water. The <span class="amber">amber ruler</span> lies on the bottom beside the fish: inch ticks, a long tick every 4 in, and dashed end marks a true 16 in apart across the fish. Compare them with the green lines.</p>
+</section>
+</main>
+<aside class="col side">
+<section class="card reading" id="resCard" aria-live="polite">
+<div class="rtop"><span class="rlabel">Gap between lines at the fish</span><span class="chip" id="chip"></span></div>
+<div class="big" id="L"></div>
+<div class="verdict" id="vd"></div>
+<details class="more"><summary>More numbers</summary>
+<div class="kv">
+<span>Calm-water value</span><span id="Lf"></span>
+<span>Gap along the lines</span><span id="La"></span>
+<span>Ripple range, last 3 s</span><span id="Lr"></span>
+<span>Lines on bottom</span><span id="Ll"></span>
+<span>Fish off center</span><span id="fo"></span>
+<span>Depth under gig</span><span id="dg"></span>
+<span>Lines turned on bottom</span><span id="hd"></span>
+<span>Refraction shift</span><span id="rs"></span>
+</div></details>
+<p class="note" id="ms"></p>
+</section>
+<section class="card">
+<div class="tabs" role="tablist" aria-label="Controls">
+<button role="tab" id="t-gig" aria-controls="p-gig" aria-selected="true">Gig</button>
+<button role="tab" id="t-aim" aria-controls="p-aim" aria-selected="false" tabindex="-1">Aim</button>
+<button role="tab" id="t-water" aria-controls="p-water" aria-selected="false" tabindex="-1">Water</button>
+<button role="tab" id="t-bottom" aria-controls="p-bottom" aria-selected="false" tabindex="-1">Bottom</button>
+<button role="tab" id="t-life" aria-controls="p-life" aria-selected="false" tabindex="-1">Fish &amp; you</button>
+<button role="tab" id="t-share" aria-controls="p-share" aria-selected="false" tabindex="-1">Share</button>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-gig" aria-labelledby="t-gig">
+<div class="grp">Setup</div>
+<div class="row"><label for="sd">Water depth (D)</label><input id="sd" type="range" min="0" max="36" value="18"><b id="sdV"></b></div>
+<div class="row"><label for="sh">Gig height above water (h)</label><input id="sh" type="range" min="-24" max="36" value="12"><b id="shV"></b></div>
+<p class="hint">Negative h puts the lasers underwater. The gig stops a few inches above the bottom (shown with *).</p>
+<label class="chk"><input id="lk" type="checkbox"> Lock depth and height</label>
+<div class="grp">Tilt</div>
+<div class="row"><label for="s1">θ₁ along laser axis</label><input id="s1" type="range" min="0" max="50" value="0"><b id="s1V"></b></div>
+<div class="row"><label for="s2">θ₂ from water plane</label><input id="s2" type="range" min="15" max="90" value="90"><b id="s2V"></b></div>
+<p class="hint">θ₁: 0° = straight down. θ₂: 90° = straight down.</p>
+<div class="seg"><b>When both tilts are used</b>
+<label><input type="radio" name="ord" value="B" checked><span>θ₁ is the bar’s own tilt from level (what a level on the bar reads).</span></label>
+<label><input type="radio" name="ord" value="A"><span>θ₁ is set with the gig upright, then the whole gig leans sideways by θ₂.</span></label>
+</div>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-aim" aria-labelledby="t-aim" hidden>
+<div class="grp">Bar</div>
+<div class="row"><label for="yw">Bar heading</label><input id="yw" type="range" min="-90" max="90" step="0.1" value="0"><b id="ywV"></b></div>
+<label class="chk"><input id="au" type="checkbox" checked> Keep the bar centered on the fish</label>
+<div class="btns"><button id="snap">Line up on nearest fish</button></div>
+<p class="hint">Turn centering off to walk the gig yourself: tap the bottom in the 3D view, use Move gig, or the arrow keys.</p>
+<div class="grp">You</div>
+<div class="row"><label for="eh">Eye above water</label><input id="eh" type="range" min="24" max="84" value="60"><b id="ehV"></b></div>
+<div class="row"><label for="eb">Standing back from gig</label><input id="eb" type="range" min="0" max="60" value="30"><b id="ebV"></b></div>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-water" aria-labelledby="t-water" hidden>
+<div class="grp">Surface</div>
+<div class="row"><label for="sf">Conditions</label><select id="sf"><option value="glassy">Glassy</option><option value="light">Light chop</option><option value="wind">Wind chop</option><option value="wake">Boat wake</option><option value="rain">Rain</option></select></div>
+<div class="row"><label for="wa">Chop height</label><input id="wa" type="range" min="0" max="4" step="0.1" value="0"><b id="waV"></b></div>
+<div class="row"><label for="wl">Chop wavelength</label><input id="wl" type="range" min="6" max="60" value="24"><b id="wlV"></b></div>
+<p class="hint">Chop height is crest to trough. Waves are capped so a trough never reaches the bottom (shown with *).</p>
+<div class="chks"><label class="chk"><input id="pp" type="checkbox" checked> Animate</label><label class="chk"><input id="sm" type="checkbox"> Slow motion</label></div>
+<div class="grp">Water and light</div>
+<div class="row"><label for="cy">Murkiness</label><input id="cy" type="range" min="0" max="100" value="15"><b id="cyV"></b></div>
+<div class="chks"><label class="chk"><input id="nt" type="checkbox" checked> Night (headlamp)</label></div>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-bottom" aria-labelledby="t-bottom" hidden>
+<div class="grp">Bottom</div>
+<div class="row"><label for="bt">Bottom type</label><select id="bt"><option value="sand">Sand</option><option value="mud">Mud</option><option value="shell">Shell hash</option><option value="grass">Seagrass</option></select></div>
+<div class="row"><label for="bs">Slope</label><input id="bs" type="range" min="0" max="15" value="0"><b id="bsV"></b></div>
+<div class="row"><label for="bd">Slope direction</label><input id="bd" type="range" min="-180" max="180" step="5" value="0"><b id="bdV"></b></div>
+<div class="row"><label for="br">Sand ripples</label><input id="br" type="range" min="0" max="1.5" step="0.1" value="0.4"><b id="brV"></b></div>
+<p class="hint">Slope direction 0° rises along the bar’s starting axis. Sand ripple height is crest to trough.</p>
+<div class="grp">Display</div>
+<div class="chks"><label class="chk"><input id="gd" type="checkbox" checked> 1 ft grid</label><label class="chk"><input id="gh" type="checkbox"> Straight-line paths</label></div>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-life" aria-labelledby="t-life" hidden>
+<div class="grp">The fish under the bar</div>
+<div class="row"><label for="sp">Species</label><select id="sp"><option value="summer">Summer (5 eye-spots, die pattern)</option><option value="southern">Southern (no eye-spots)</option><option value="gulf">Gulf (3 eye-spots, triangle)</option></select></div>
+<div class="row"><label for="fl">Flounder length</label><input id="fl" type="range" min="12" max="22" step="0.25" value="16.5"><b id="flV"></b></div>
+<div class="grp">Other life</div>
+<div class="row"><label for="nx">Other flounder</label><input id="nx" type="range" min="0" max="6" value="2"><b id="nxV"></b></div>
+<div class="row"><label for="nc">Blue crabs</label><input id="nc" type="range" min="0" max="4" value="1"><b id="ncV"></b></div>
+</div>
+<div class="tabpanel" role="tabpanel" id="p-share" aria-labelledby="t-share" hidden>
+<div class="grp">Scenarios</div>
+<div class="row"><label for="sc">Load a scenario</label><select id="sc"><option value="">Choose…</option><option value="calm">Calm night, 1 ft</option><option value="chop">Choppy, 2.5 ft, leaning gig</option><option value="wake">Boat wake, 2 ft</option><option value="rain">Rain, shallow</option><option value="grass">Murky seagrass</option><option value="under">Lasers underwater in chop</option><option value="shell">Shell bottom on a slope</option><option value="crowd">Several flounder, walk the gig</option></select></div>
+<div class="grp">Share</div>
+<div class="btns"><button id="cpy">Copy link to this setup</button><button id="shot">Save image</button></div>
+<input id="lnk" readonly hidden aria-label="Link to this setup">
+<p class="hint" id="shMsg">Every setting is saved in the page’s link, so reopening the link restores this exact setup.</p>
+</div>
+</section>
+</aside>
+</div>
+<details class="eq"><summary>How the model works</summary>
+<p><b>Lasers.</b> Each emitter is a green line laser with a fixed 30° fan that spreads across the bar, so the two lines run across the fish’s path, one at the nose and one at the tail. The reading is the perpendicular gap between the two lines where they pass the fish, not the distance between the lines’ centers. Every ray in each fan is traced separately through the surface and onto the bottom, including sand ripples and slope.</p>
+<p><b>Tilt.</b> Each fan is a flat sheet whose edge points along the bar, so in air the two lines are exactly parallel and 16 / cos ε apart, where ε is the bar’s tilt from level. Leaning the gig sideways turns the lines on the bottom but does not widen the gap. With the first tilt option, ε = θ₁, so the gap is 16 / cos θ₁ at any θ₂. With the second, the gap is 16 / √(1 − sin²θ₁·cos²(90°−θ₂)). Through water (n = 1.33), the lines stay parallel when the gig only tilts along the bar, and the gap is still 16 / cos θ₁. When it also leans sideways, refraction bends the fans so the lines are no longer quite parallel and the gap is traced numerically; it reads somewhat wider than in air.</p>
+<p><b>Slope.</b> A bottom sloping along the bar changes the gap like extra tilt. In air it is 16 / cos(θ₁ ± β) for a slope β. In water the beams bend steeper first, so it becomes (16 / cos θ₁)·cos φ / cos(φ ± β), where φ = asin(sin θ₁ / 1.33). Refraction makes a slope matter less, and neither water depth nor gig height changes the result. A slope across the bar has no effect.</p>
+<p><b>Surface.</b> Wind chop is three wave trains moving at the real speed for their wavelength and depth. A boat wake is a group of long waves that rolls through every 14 seconds, and rain is short-lived ring ripples. Each ray enters through a differently sloped patch of surface, so the lines wiggle and the spacing can briefly read under 16 in. That is the main way this rig can make a short fish look legal. With the lasers underwater, the surface no longer moves the lines. When the bar straddles the surface, only one beam bends and the spacing reads wrong even on calm water.</p>
+<p><b>Water and light.</b> Murky water dims and blurs the lines with distance and scatters laser light, so the fans glow as green sheets in the water. A headlamp lights a pool on the bottom around where the gig points. Seagrass blades cover parts of the lines and the fish.</p>
+<p><b>The legal call</b> compares the fish’s true length to the line spacing, since both sit on the bottom. A spacing over 16 in only costs you legal fish; under 16 in risks keeping a short one. A fish lying at an angle to the bar only reaches its length × cos(angle) between the lines. Spot patterns follow the common ID rule: summer flounder have five eye-spots like a die, gulf flounder three in a triangle, and southern flounder none.</p>
+</details>
+</div>
+<script>
+"use strict";
+const FAN=30,d=16,n=1.33,R=Math.PI/180,SHAFT=30,G=386.1,LIMIT=16,NF=25,TAB=64,WORLD=96;
+const meas=[[0,16],[5,16.5],[10,16.75],[15,16.875],[20,17.25],[25,17.5],[30,18],[40,19.875],[45,22.375]];
+const I={};document.querySelectorAll("[id]").forEach(e=>I[e.id]=e);
+const V=id=>+I[id].value,CK=id=>I[id].checked;
+const cv=I.cv,ctx=cv.getContext("2d"),ev=I.ev,ectx=ev.getContext("2d");
+const add=(p,q)=>[p[0]+q[0],p[1]+q[1],p[2]+q[2]],sub=(p,q)=>[p[0]-q[0],p[1]-q[1],p[2]-q[2]],mul=(p,k)=>[p[0]*k,p[1]*k,p[2]*k],
+ dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2],cross=(p,q)=>[p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]],
+ nrm=p=>mul(p,1/Math.hypot(...p)),mid=(p,q)=>mul(add(p,q),.5),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let col={};
+function readCols(){const cs=getComputedStyle(document.documentElement);["--bg","--water","--grid","--laser","--gig","--box","--acc","--ghost","--mut","--tx","--card"].forEach(k=>col[k]=cs.getPropertyValue(k).trim())}
+function hexv(hex){const h=hex.replace("#","");return[0,2,4].map(i=>parseInt(h.substr(i,2),16))}
+const rgb=(v,k=1)=>"rgb("+v.map(x=>Math.max(0,Math.min(255,Math.round(x*k)))).join(",")+")";
+const wet=D=>D>=.25;
+const fmt=v=>v.toFixed(2)+" in";
+
+/* ---------- noise ---------- */
+function hash(i,j){let h=Math.imul(i,374761393)^Math.imul(j,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function vnoise(x,y){const i=Math.floor(x),j=Math.floor(y),fx=x-i,fy=y-j,ux=fx*fx*(3-2*fx),uy=fy*fy*(3-2*fy);
+ const a=hash(i,j),b=hash(i+1,j),c=hash(i,j+1),e=hash(i+1,j+1);return a+(b-a)*ux+(c-a)*uy+(a-b-c+e)*ux*uy}
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* ---------- flounder shape (u along the fish in FL units, head at -0.5; w across) ---------- */
+function coreW(u){let c=0;if(u>=-.5&&u<=.31){const q=(u+.09)/.41;c=.175*Math.pow(Math.max(0,1-q*q),.55)}if(u>=.26&&u<=.38)c=Math.max(c,.042);return c}
+function prof(u){const core=coreW(u);let fin=0,tail=0;
+ if(u>-.4&&u<.31){const t=(u+.4)/.71;fin=.056*Math.pow(Math.sin(Math.PI*t),.6)}
+ if(u>=.34&&u<=.5){const t=(u-.34)/.16;tail=(.042+.1*Math.pow(t,.75))*(t>.72?Math.sqrt(Math.max(0,1-((t-.72)/.28)**2)):1)}
+ return{core,body:core+fin,tail,out:Math.max(core+fin,tail)}}
+const SPECIES={summer:{base:[132,112,84],spots:[[.12,0],[.01,.085],[.01,-.085],[.23,.06],[.23,-.06]]},
+ southern:{base:[108,92,66],spots:[]},
+ gulf:{base:[124,103,76],spots:[[-.04,0],[.17,.075],[.17,-.075]]}};
+let FC=[0,0,0];
+function fishShade(u,w,FL,spc,off,sr,sg,sb){const p=prof(u),aw=Math.abs(w);if(aw>p.out||u<-.5||u>.5)return false;
+ const e1=(u+.405)**2+(w-.03)**2,e2=(u+.375)**2+(w-.075)**2;
+ if(e1<.00078||e2<.00078){const dd=Math.sqrt(Math.min(e1,e2)),k=dd<.017?.12:.55,hl=dd<.007?40:0;FC[0]=spc.base[0]*k+hl;FC[1]=spc.base[1]*k+hl;FC[2]=spc.base[2]*k+hl;return true}
+ const X=u*FL+off,Y=w*FL+off,m1=vnoise(X*.35+11,Y*.35+7),m2=vnoise(X*1.3+3,Y*1.3+9);
+ let k=(.8+.32*m1)*(.9+.16*m2);if(vnoise(X*2.4+5,Y*2.4+1)>.8)k*=1.22;
+ if(!spc.spots.length&&m1<.32)k*=.74;
+ const body=u<.35&&aw<=p.core,tailFin=u>=.34&&aw<=p.tail&&!body;
+ if(body){for(const[su,sw]of spc.spots){const r=Math.hypot(u-su,w-sw)/.04;if(r<1){k*=r<.6?.36:r<.9?1.3:.8;break}}
+  const ll=u>-.33&&u<-.05?.045*Math.sin(Math.PI*(u+.33)/.28):0;if(u<.3&&Math.abs(w-ll)<.0035)k*=1.15;
+  if(u<-.44&&Math.abs(w-(-.012-(u+.44)*.5))<.004)k*=.45;
+  if(p.core-aw<.007)k*=.78;else k*=.88+.17*Math.min(1,(p.core-aw)/.08)}
+ let r=spc.base[0]*k,g=spc.base[1]*k,b=spc.base[2]*k;
+ if(!body){const ray=tailFin?Math.sin(Math.atan2(w,u-.33)*34):Math.sin(X*3.1),f=(.7+.08*ray)*(tailFin?1.12:1);
+  r=r*f+sr*(1-f);g=g*f+sg*(1-f);b=b*f+sb*(1-f)}
+ FC[0]=r;FC[1]=g;FC[2]=b;return true}
+
+/* ---------- blue crab (X across the shell, Y toward the front) ---------- */
+function crabLegs(size){const W=size/2,Lh=size*.2,L=[];
+ for(const s of[-1,1]){L.push([s*W*.55,Lh*.1,s*W*1.15,-Lh*.5,.16,0],[s*W*.5,-Lh*.3,s*W*1.1,-Lh*1.2,.16,0],[s*W*.42,-Lh*.6,s*W*.95,-Lh*1.8,.16,0],
+  [s*W*.3,-Lh*.8,s*W*.6,-Lh*2.3,.32,0],[s*W*.45,Lh*.6,s*W*.78,Lh*2.1,.3,1],[s*W*.78,Lh*2.1,s*W*.45,Lh*3,.3,2])}return L}
+function crabShade(X,Y,K){const W=K.size/2,Lh=K.size*.2,ax=Math.abs(X);
+ if((X/(W*.8))**2+(Y/Lh)**2<1||(ax<W&&ax>W*.6&&Math.abs(Y)<.06+.3*(W-ax)/(W*.4))){const k=.85+.3*vnoise(X*1.5+K.off,Y*1.5);FC[0]=86*k;FC[1]=106*k;FC[2]=108*k;return true}
+ for(const L of K.legs){const vx=L[2]-L[0],vy=L[3]-L[1],t=clamp(((X-L[0])*vx+(Y-L[1])*vy)/(vx*vx+vy*vy),0,1),dx=X-L[0]-vx*t,dy=Y-L[1]-vy*t;
+  if(dx*dx+dy*dy<L[4]*L[4]){if(L[5]===2&&t>.55){FC[0]=196;FC[1]=84;FC[2]=66}else{FC[0]=78;FC[1]=118;FC[2]=160}return true}}
+ return false}
+
+/* ---------- world: fish and crabs ---------- */
+let GX=0,GY=0,TARGET=0,FISHES=[],CRABS=[];
+function buildLife(){const r=rng(7),fs=[{x:0,y:0,hd:0,FL:V("fl"),sp:I.sp.value,main:true,off:0}];let tries=0;
+ while(fs.length<1+V("nx")&&tries<800){tries++;const x=(r()*2-1)*(WORLD-26),y=(r()*2-1)*(WORLD-26),hd=(r()*2-1)*Math.PI,FL=11+r()*10,sp=["summer","southern","gulf"][Math.floor(r()*3)];
+  if(fs.some(f=>Math.hypot(f.x-x,f.y-y)<28))continue;fs.push({x,y,hd,FL,sp,main:false,off:fs.length*37.3})}
+ FISHES=fs;const rc=rng(11),cs=[];tries=0;
+ while(cs.length<V("nc")&&tries<800){tries++;const x=(rc()*2-1)*(WORLD-20),y=(rc()*2-1)*(WORLD-20),size=5+rc()*2.5,hd=rc()*Math.PI*2,ph=rc()*6;
+  if(fs.some(f=>Math.hypot(f.x-x,f.y-y)<f.FL*.6+8)||cs.some(c=>Math.hypot(c.x0-x,c.y0-y)<16))continue;cs.push({x0:x,y0:y,size,hd,ph,legs:crabLegs(size),off:cs.length*19})}
+ CRABS=cs;if(TARGET>=FISHES.length)TARGET=0}
+function prepLife(){const f0=FISHES[0];f0.FL=V("fl");f0.sp=I.sp.value;
+ for(const f of FISHES){f.c=Math.cos(f.hd);f.s=Math.sin(f.hd);f.R2=(f.FL*.56)**2;f.spc=SPECIES[f.sp]}
+ for(const k of CRABS){k.c=Math.cos(k.hd);k.s=Math.sin(k.hd);k.x=k.x0;k.y=k.y0;k.R2=(k.size*1.7)**2}}
+
+
+/* ---------- bottom ---------- */
+let BT={type:"sand",tan:0,cd:1,sd:0,rip:.2,D:18,wet:true,flat:false},BZ=0,BGX=0,BGY=0,HX=0,HY=0,HZ=0;
+function setBottom(){const D=V("sd");BT={type:I.bt.value,tan:Math.tan(V("bs")*R),cd:Math.cos(V("bd")*R),sd:Math.sin(V("bd")*R),rip:V("br")/2,D,wet:wet(D)};BT.flat=!BT.tan&&!BT.rip}
+function terrain(x,y){let z=0,gx=0,gy=0;
+ if(BT.tan){z=BT.tan*(x*BT.cd+y*BT.sd);gx=BT.tan*BT.cd;gy=BT.tan*BT.sd}
+ if(BT.rip){const q=x*.045+y*.03,ph=(x*.83+y*.56)*.62+1.3*Math.sin(q),c=BT.rip*Math.cos(ph),cq=1.3*Math.cos(q);z+=BT.rip*Math.sin(ph);gx+=c*(.83*.62+cq*.045);gy+=c*(.56*.62+cq*.03)}
+ if(BT.wet&&z>BT.D-1){z=BT.D-1;gx=gy=0}
+ BZ=z;BGX=gx;BGY=gy}
+const bottomAt=terrain;
+/* first point where a downward ray meets the bottom (terrain plus fish); returns the distance and leaves the point in HX/HY/HZ */
+function hitBottom(ox,oy,oz,dx,dy,dz,tol=.01,it=7){if(BT.flat){const t=oz/-dz;HX=ox+dx*t;HY=oy+dy*t;HZ=0;return t}
+ let t=oz/-dz;for(let k=0;k<it;k++){const x=ox+dx*t,y=oy+dy*t;bottomAt(x,y);const f=oz+dz*t-BZ;let df=dz-BGX*dx-BGY*dy;if(df>-.05)df=-.05;const s=f/df;t-=s;if(Math.abs(s)<tol)break}
+ HX=ox+dx*t;HY=oy+dy*t;HZ=oz+dz*t;return t}
+
+/* ---------- water surface ---------- */
+const TRAINS=[{dir:20,lf:1,a:1,ph:0},{dir:-38,lf:.62,a:.55,ph:1.7},{dir:78,lf:1.45,a:.4,ph:4.1}];
+let TIME=0,ANIM=false,SURF={chop:0,wake:0,rain:0,on:false},WP=[],WK=null,RAIN=[];
+function setWaves(){const D=V("sd"),wt=wet(D),cap=.5*D,mode=I.sf.value,lam=V("wl"),sa=TRAINS.reduce((s,w)=>s+w.a,0);
+ const chop=wt?Math.min(V("wa")/2,cap):0;
+ WP=TRAINS.map(w=>{const k=2*Math.PI/(lam*w.lf);return{kx:k*Math.cos(w.dir*R),ky:k*Math.sin(w.dir*R),om:Math.sqrt(G*k*Math.tanh(k*Math.max(D,.25))),a:chop*w.a/sa,ph:w.ph}});
+ SURF={chop,wake:wt&&mode==="wake"?Math.max(0,Math.min(1.2,cap-chop)):0,rain:wt&&mode==="rain"?Math.min(.14,cap):0};SURF.on=SURF.chop>0||SURF.wake>0||SURF.rain>0;
+ if(SURF.wake){const k=2*Math.PI/40,om=Math.sqrt(G*k*Math.tanh(k*D));WK={k,om,cg:.55*om/k,dx:.6,dy:.8,sig:26}}}
+function prepRain(){RAIN=[];if(!SURF.rain)return;const T=1.6,N=16,v=12;
+ for(let i=0;i<N;i++){const tt=TIME+i*T/N,cyc=Math.floor(tt/T),age=tt-cyc*T;RAIN.push({x:GX+(hash(i,cyc)*2-1)*70,y:GY+(hash(i+99,cyc+5)*2-1)*70,front:v*age,a:SURF.rain*Math.exp(-age*1.6)})}}
+let SE=0,SGX=0,SGY=0;
+function surf(x,y){SE=0;SGX=0;SGY=0;if(!SURF.on)return;
+ if(SURF.chop)for(let i=0;i<WP.length;i++){const w=WP[i],p=w.kx*x+w.ky*y-w.om*TIME+w.ph,s=Math.sin(p),c=Math.cos(p);SE+=w.a*s;SGX+=w.a*w.kx*c;SGY+=w.a*w.ky*c}
+ if(SURF.wake){const s=x*WK.dx+y*WK.dy,se=s-(-170+WK.cg*(TIME%14));if(Math.abs(se)<4*WK.sig){const s2=WK.sig*WK.sig,env=Math.exp(-se*se/(2*s2)),ph=WK.k*s-WK.om*TIME,sn=Math.sin(ph),cs=Math.cos(ph),A=SURF.wake;
+  SE+=A*env*sn;const dd=A*(-se/s2*env*sn+env*WK.k*cs);SGX+=dd*WK.dx;SGY+=dd*WK.dy}}
+ if(SURF.rain)for(let i=0;i<RAIN.length;i++){const q0=RAIN[i],dx=x-q0.x,dy=y-q0.y,r2=dx*dx+dy*dy,hi=q0.front+3,lo=q0.front-3;if(r2>hi*hi||(lo>0&&r2<lo*lo))continue;
+  const r=Math.sqrt(r2)+1e-6,q=r-q0.front,env=Math.exp(-q*q),k=5.2,sn=Math.sin(k*q),cs=Math.cos(k*q);SE+=q0.a*env*sn;const dr=q0.a*(env*k*cs-2*q*env*sn);SGX+=dr*dx/r;SGY+=dr*dy/r}}
+/* where a downward ray meets the surface (mean height D); leaves the local slope in SGX/SGY */
+function hitT(ox,oy,oz,dx,dy,dz,D,tol=1e-4){let t=(oz-D)/-dz;if(!SURF.on){SE=SGX=SGY=0;return t}
+ for(let k=0;k<6;k++){surf(ox+dx*t,oy+dy*t);const f=oz+dz*t-D-SE;let df=dz-SGX*dx-SGY*dy;if(df>-.05)df=-.05;const s=f/df;t-=s;if(Math.abs(s)<tol)break}
+ if(tol<1e-3)surf(ox+dx*t,oy+dy*t);return t}
+function refractV(b,N){const eta=1/n,ci=-dot(N,b),k=1-eta*eta*(1-ci*ci);return nrm(add(mul(b,eta),mul(N,eta*ci-Math.sqrt(Math.max(0,k)))))}
+function trace(o,b,D){
+ if(!wet(D)){hitBottom(o[0],o[1],o[2],b[0],b[1],b[2]);const F=[HX,HY,HZ];return{S:F,F,sub:false,Lw:0}}
+ surf(o[0],o[1]);if(o[2]<D+SE){const t=hitBottom(o[0],o[1],o[2],b[0],b[1],b[2]);return{S:o,F:[HX,HY,HZ],sub:true,Lw:t}}
+ const t=hitT(o[0],o[1],o[2],b[0],b[1],b[2],D),S=add(o,mul(b,t)),T=refractV(b,nrm([-SGX,-SGY,1])),tb=hitBottom(S[0],S[1],S[2],T[0],T[1],T[2]);
+ return{S,F:[HX,HY,HZ],sub:false,Lw:tb}}
+
+/* ---------- gig geometry ---------- */
+const Ry=(v,r)=>[v[0]*Math.cos(r)+v[2]*Math.sin(r),v[1],-v[0]*Math.sin(r)+v[2]*Math.cos(r)];
+const Rx=(v,a)=>[v[0],v[1]*Math.cos(a)-v[2]*Math.sin(a),v[1]*Math.sin(a)+v[2]*Math.cos(a)];
+const Rz=(v,y)=>[v[0]*Math.cos(y)-v[1]*Math.sin(y),v[0]*Math.sin(y)+v[1]*Math.cos(y),v[2]];
+const orient=(v,r,a,o,y)=>Rz(o==="A"?Rx(Ry(v,r),a):Ry(Rx(v,a),r),y);
+/* a line on the bottom, resampled as s(w) and z(w) in the bar frame (s along the bar, w across) */
+function lineTable(pts,fm,hdv){const ca=hdv[0],sa=hdv[1],q=pts.map(p=>{const x=p[0]-fm[0],y=p[1]-fm[1];return[-x*sa+y*ca,x*ca+y*sa,p[2]]}).sort((a,b)=>a[0]-b[0]);
+ const lo=q[0][0],hi=q[q.length-1][0],tab=new Float64Array(TAB),zt=new Float64Array(TAB);let j=0;
+ if(q.length<2){tab.fill(q[0][1]);zt.fill(q[0][2]);return{lo,hi,tab,zt}}
+ for(let k=0;k<TAB;k++){const w=lo+(hi-lo)*k/(TAB-1);while(j<q.length-2&&q[j+1][0]<w)j++;const a=q[j],b=q[j+1],u=clamp(b[0]>a[0]?(w-a[0])/(b[0]-a[0]):0,0,1);tab[k]=a[1]+(b[1]-a[1])*u;zt[k]=a[2]+(b[2]-a[2])*u}
+ return{lo,hi,tab,zt}}
+function tAt(T,arr,w){if(T.hi-T.lo<1e-6)return arr[0];const x=clamp((w-T.lo)/(T.hi-T.lo)*(TAB-1),0,TAB-1),i=Math.min(TAB-2,Math.floor(x)),u=x-i;return arr[i]+(arr[i+1]-arr[i])*u}
+/* Perpendicular gap between two lines on the bottom. Their mean direction dm runs along the lines and n across them.
+   at(Q) finds where each line crosses the cross-line through Q and returns the gap along n,
+   stretched by the bottom's slope along n, since the fish lies on the bottom. */
+function gap(Fs,hdv){const dir=F=>{const v=[F[F.length-1][0]-F[0][0],F[F.length-1][1]-F[0][1]],l=Math.hypot(v[0],v[1])||1;return[v[0]/l,v[1]/l]};
+ let d0=dir(Fs[0]),d1=dir(Fs[1]);if(d0[0]*d1[0]+d0[1]*d1[1]<0)d1=[-d1[0],-d1[1]];let dm=[d0[0]+d1[0],d0[1]+d1[1]];const l=Math.hypot(dm[0],dm[1])||1;dm=[dm[0]/l,dm[1]/l];
+ if(Fs[0].length<2||!isFinite(dm[0]))dm=[-hdv[1],hdv[0]];
+ let n=[-dm[1],dm[0]];if(n[0]*hdv[0]+n[1]*hdv[1]<0)n=[-n[0],-n[1]];
+ const sl=BT.tan*(BT.cd*n[0]+BT.sd*n[1]),sf=Math.sqrt(1+sl*sl);
+ const cut=(F,Q)=>{const t=F.map(p=>(p[0]-Q[0])*dm[0]+(p[1]-Q[1])*dm[1]);for(let k=0;k<F.length-1;k++){if((t[k]<=0&&t[k+1]>=0)||(t[k]>=0&&t[k+1]<=0)){const u=t[k+1]===t[k]?0:t[k]/(t[k]-t[k+1]);return add(F[k],mul(sub(F[k+1],F[k]),u))}}
+  return Math.abs(t[0])<Math.abs(t[t.length-1])?F[0]:F[F.length-1]};
+ const ext=F=>{const t=F.map(p=>p[0]*dm[0]+p[1]*dm[1]);return[Math.min(...t),Math.max(...t)]},e0=ext(Fs[0]),e1=ext(Fs[1]);
+ return{dm,n,at:Q=>{const P0=cut(Fs[0],Q),P1=cut(Fs[1],Q);return{P0,P1,L:Math.abs((P1[0]-P0[0])*n[0]+(P1[1]-P0[1])*n[1])*sf}},
+  // shared extent of the two lines along dm, relative to the aim point (filled in by geoAt)
+  lo:0,hi:0,_e:[Math.max(e0[0],e1[0]),Math.min(e0[1],e1[1])]}}
+function geoAt(gx,gy){const D=V("sd"),r=V("s1")*R,a=(90-V("s2"))*R,ord=document.querySelector("input[name=ord]:checked").value,yaw=V("yw")*R,half=FAN*R/2;
+ const ax=orient([1,0,0],r,a,ord,yaw),b=orient([0,0,-1],r,a,ord,yaw),up=mul(b,-1),c=nrm(cross(ax,b));
+ terrain(gx,gy);const B0=BZ,h=Math.max(V("sh"),B0+3+d/2*Math.abs(ax[2])+d/2*BT.tan-D),P=[gx,gy,D+h],wt=wet(D);
+ const e=[-1,1].map(k=>add(P,mul(ax,k*d/2)));
+ // calm-water center rays: aiming and the formula value
+ const Tc=wt?refractV(b,[0,0,1]):b,Ff=e.map(q=>{let S=q,dir=b;if(wt&&q[2]>D){S=add(q,mul(b,(q[2]-D)/-b[2]));dir=Tc}hitBottom(S[0],S[1],S[2],dir[0],dir[1],dir[2]);return[HX,HY,HZ]});
+ const fm=mid(Ff[0],Ff[1]),hdv=nrm([Ff[1][0]-Ff[0][0],Ff[1][1]-Ff[0][1],0]);
+ // every ray in each fan through the current surface
+ const ph=k=>-half+2*half*k/(NF-1);
+ const fans=e.map(q=>{const S=[],F=[];let sb=0,lw=0;for(let k=0;k<NF;k++){const p=ph(k),t=trace(q,nrm(add(mul(b,Math.cos(p)),mul(c,Math.sin(p)))),D);S.push(t.S);F.push(t.F);sb+=t.sub;lw+=t.Lw}return{S,F,sub:sb>0,Lw:lw/NF}});
+ const ci=(NF-1)/2,Sc=fans.map(f=>f.S[ci]),Fc=fans.map(f=>f.F[ci]);
+ const Gc=Sc.map(s=>{hitBottom(s[0],s[1],s[2],b[0],b[1],b[2]);return[HX,HY,HZ]});
+ const lines=fans.map(f=>lineTable(f.F,fm,hdv)); // used to draw the lines in the eye view
+ // spacing = perpendicular gap between the two lines, measured where they pass a point (the fish)
+ const sep=gap(fans.map(f=>f.F),hdv);
+ // the same measurement on calm water, for the calm-water reading
+ let sepC=sep;if(SURF.on){const on=SURF.on;SURF.on=false;sepC=gap(e.map(q=>{const F=[];for(let k=0;k<NF;k++){const p=ph(k);F.push(trace(q,nrm(add(mul(b,Math.cos(p)),mul(c,Math.sin(p)))),D).F)}return F}),hdv);SURF.on=on}
+ {const t0=fm[0]*sep.dm[0]+fm[1]*sep.dm[1];sep.lo=sep._e[0]-t0;sep.hi=Math.max(sep.lo,sep._e[1]-t0)}
+ const L0=sep.at(fm),Lc=L0.L;let amin=Lc,amax=Lc;for(let k=0;k<=30;k++){const v=sep.at(add(fm,mul([sep.dm[0],sep.dm[1],0],sep.lo+(sep.hi-sep.lo)*k/30))).L;amin=Math.min(amin,v);amax=Math.max(amax,v)}
+ const llen=fans.map(f=>{let s=0;for(let k=1;k<f.F.length;k++)s+=Math.hypot(...sub(f.F[k],f.F[k-1]));return s});
+ // in-water fan sheets for the glow
+ const sheets=wt?fans.map((f,i)=>{const A0=f.sub?e[i]:Sc[i],axv=sub(Fc[i],A0),len=Math.hypot(...axv),spv=nrm(sub(f.F[NF-1],f.F[0]));if(len<.5)return null;const axn=mul(axv,1/len);
+  return{a:A0,ax:axn,len,sp:spv,n:nrm(cross(axn,spv)),top:f.sub?0:Math.hypot(...sub(f.S[NF-1],f.S[0]))/2,bot:Math.hypot(...sub(f.F[NF-1],f.F[0]))/2}}).filter(Boolean):[];
+ const nv=sep.n,eye=[fm[0]+V("eb")*nv[1],fm[1]-V("eb")*nv[0],D+V("eh")]; // behind the aim point, looking along the lines
+ return{subN:fans.filter(f=>f.sub).length,D,h,B0,r,a,ord,yaw,ax,b,up,c,P,e,fans,Sc,Fc,Gc,Ff,fm,hdv,lines,Lc,P0:L0.P0,P1:L0.P1,amin,amax,llen,sheets,eye,sep,n:sep.n,
+  Lcalm:sepC.at(fm).L,fanLw:(fans[0].Lw+fans[1].Lw)/2}}
+function geo(){let g=geoAt(GX,GY);
+ // center the calm-water bar on the target fish; the offset changes with the bottom under the gig, so iterate until it settles
+ if(CK("au")&&FISHES[TARGET]){const f=FISHES[TARGET];for(let k=0;k<10;k++){const ex=f.x-g.fm[0],ey=f.y-g.fm[1];if(ex*ex+ey*ey<1e-6)break;GX=clamp(GX+ex,-WORLD-40,WORLD+40);GY=clamp(GY+ey,-WORLD-40,WORLD+40);g=geoAt(GX,GY)}}
+ // which fish is under the bar
+ let tgt=-1;if(CK("au")&&FISHES[TARGET])tgt=TARGET;else{let bd=10;FISHES.forEach((f,i)=>{const dd=Math.hypot(f.x-g.fm[0],f.y-g.fm[1]);if(dd<bd){bd=dd;tgt=i}})}
+ g.tgt=tgt;g.foff=0;if(tgt>=0){const f=FISHES[tgt],Q=[f.x,f.y,0],r=g.sep.at(Q);g.Lc=r.L;g.P0=r.P0;g.P1=r.P1;const m=mid(r.P0,r.P1);g.foff=(f.x-m[0])*g.n[0]+(f.y-m[1])*g.n[1]}return g}
+
+/* ---------- 3D camera ---------- */
+const PRESETS={iso:{az:-55*R,el:24*R},side:{az:-90*R,el:4*R},end:{az:0,el:4*R},top:{az:-90*R,el:89*R}};
+let cam={...PRESETS.iso,zoom:1},VW=600,VH=420,C=[0,0,0],fw=[1,0,0],rt=[0,1,0],uv=[0,0,1],FOC=500,LBG="#fff";
+function setCam(g){const top=g.D+Math.max(g.h,0),dist=cam.zoom*(3.1*top+60),tz=g.B0+(top-g.B0)*.48,TGT=[(GX+g.fm[0])/2,(GY+g.fm[1])/2,tz];
+ const elMin=Math.asin(clamp((g.D+2.5-tz)/dist,-.99,.99)),el=Math.max(cam.el,elMin,2*R);
+ C=add(TGT,mul([Math.cos(el)*Math.cos(cam.az),Math.cos(el)*Math.sin(cam.az),Math.sin(el)],dist));
+ fw=nrm(sub(TGT,C));rt=nrm(cross(fw,[0,0,1]));uv=cross(rt,fw);FOC=Math.min(VW,VH)*1.35}
+const cz=p=>dot(sub(p,C),fw);
+function prj(p){const v=sub(p,C),z=dot(v,fw);return[VW/2+FOC*dot(v,rt)/z,VH*.5-FOC*dot(v,uv)/z,z]}
+const NEAR=2;
+function seg(p,q,st){let zp=cz(p),zq=cz(q);if(zp<NEAR&&zq<NEAR)return;
+ if(zp<NEAR)p=add(p,mul(sub(q,p),(NEAR-zp)/(zq-zp)));else if(zq<NEAR)q=add(q,mul(sub(p,q),(NEAR-zq)/(zp-zq)));
+ const A=prj(p),B=prj(q);ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);
+ ctx.strokeStyle=st.c;ctx.lineWidth=st.w||1;ctx.setLineDash(st.dash||[]);ctx.globalAlpha=st.a??1;ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1}
+function pline(pts,st){if(pts.some(p=>cz(p)<NEAR))return;ctx.beginPath();pts.forEach((p,i)=>{const s=prj(p);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])});
+ ctx.strokeStyle=st.c;ctx.lineWidth=st.w||1;ctx.lineJoin="round";ctx.lineCap="round";ctx.globalAlpha=st.a??1;ctx.stroke();ctx.globalAlpha=1}
+function poly(pts,fill,alpha=1,stroke,sw=1){if(pts.some(p=>cz(p)<NEAR))return;ctx.beginPath();pts.forEach((p,i)=>{const s=prj(p);i?ctx.lineTo(s[0],s[1]):ctx.moveTo(s[0],s[1])});ctx.closePath();
+ ctx.globalAlpha=alpha;if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=sw;ctx.stroke()}ctx.globalAlpha=1}
+function dotp(p,r,fill,stroke){if(cz(p)<NEAR)return;const s=prj(p);ctx.beginPath();ctx.arc(s[0],s[1],r,0,7);if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.5;ctx.stroke()}}
+function label(p,txt,c,dx=0,dy=0,bold,align="left"){if(cz(p)<NEAR)return;const s=prj(p);ctx.font=(bold?"700 ":"")+"12px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+ ctx.textAlign=align;ctx.lineWidth=3;ctx.strokeStyle=LBG;ctx.strokeText(txt,s[0]+dx,s[1]+dy);ctx.fillStyle=c;ctx.fillText(txt,s[0]+dx,s[1]+dy)}
+
+/* ---------- bottom colours ---------- */
+const BASE={sand:[201,184,143],mud:[98,84,64],shell:[190,176,142],grass:[150,138,104]},GRASS=[52,88,42];
+let CR_=0,CG_=0,CB_=0,OCC=0;
+function bottomColor(x,y){const t=BT.type;OCC=0;let r,g,b;const nn=vnoise(x*.11,y*.11);
+ if(t==="mud"){const s=.85+.2*nn;r=98*s;g=84*s;b=64*s;if(hash(Math.floor(x*2)+7,Math.floor(y*2))>.975){r*=.6;g*=.6;b*=.6}}
+ else{const rip=Math.sin((x*.75+y*.32)*1.25+nn*5)*.5+.5,s=(.82+.18*nn)*(.93+.07*rip),bs=BASE[t];r=bs[0]*s;g=bs[1]*s;b=bs[2]*s}
+ const dens=t==="shell"?.6:t==="sand"?.025:t==="mud"?.015:.03,ci=Math.floor(x/1.6),cj=Math.floor(y/1.6);
+ if(hash(ci+300,cj+11)<dens){const cx=(ci+.25+.5*hash(ci,cj+77))*1.6,cy=(cj+.25+.5*hash(ci+77,cj))*1.6,an=hash(ci+5,cj+9)*Math.PI,rad=.28+.4*hash(ci+1,cj+3),ca=Math.cos(an),sa=Math.sin(an),lx=(x-cx)*ca+(y-cy)*sa,ly=-(x-cx)*sa+(y-cy)*ca;
+  if((lx/rad)**2+(ly/(rad*.65))**2<1){const k=(.72+.28*hash(ci+9,cj+2))*(Math.sin(lx*20)>.55?.86:1);r=224*k;g=215*k;b=196*k}}
+ if(t==="grass"){const p=vnoise(x*.035+3,y*.035+9);if(p>.46){const dn=Math.min(1,(p-.46)*4),al=x*.83+y*.56,ac=-x*.56+y*.83;
+  const bl=Math.abs(Math.sin(ac*2.4+1.8*vnoise(x*.2,y*.2)));
+  if(bl>.8&&vnoise(al*.22+ac*.1,ac*.5)>.3){OCC=dn*.9;const k=.75+.5*vnoise(al*.3,ac);r=r*(1-OCC)+GRASS[0]*k*OCC;g=g*(1-OCC)+GRASS[1]*k*OCC;b=b*(1-OCC)+GRASS[2]*k*OCC}
+  else{const dk=1-.25*dn;r*=dk;g*=dk;b*=dk}}}
+ CR_=r;CG_=g;CB_=b}
+let BC={key:""};
+function bottomMesh(){const key=[BT.type,BT.tan,BT.cd,BT.sd,BT.rip,BT.D,BT.wet].join();if(key===BC.key)return BC;
+ const NB=32,st=2*WORLD/NB,Z=[];for(let i=0;i<=NB;i++){Z[i]=[];for(let j=0;j<=NB;j++){const x=-WORLD+i*st,y=-WORLD+j*st;terrain(x,y);Z[i][j]=[x,y,BZ]}}
+ const cols=[],bs=BASE[BT.type];for(let i=0;i<NB;i++){cols[i]=[];for(let j=0;j<NB;j++){const x=-WORLD+(i+.5)*st,y=-WORLD+(j+.5)*st,k=.85+.25*vnoise(x*.05,y*.05);let c=bs.map(v=>v*k);
+  if(BT.type==="grass"){const p=vnoise(x*.035+3,y*.035+9);if(p>.46){const m=Math.min(1,(p-.46)*4)*.6;c=c.map((v,q)=>v*(1-m)+GRASS[q]*m)}}
+  if(BT.type==="shell")c=c.map(v=>v*1.06);cols[i][j]=c}}
+ const tufts=[];if(BT.type==="grass")for(let x=-WORLD+2;x<WORLD;x+=4)for(let y=-WORLD+2;y<WORLD;y+=4){const p=vnoise(x*.035+3,y*.035+9);if(p>.5&&hash(Math.round(x),Math.round(y))<.55){terrain(x,y);tufts.push({x,y,z:BZ,h:5+5*hash(Math.round(x)+3,Math.round(y)),lx:hash(Math.round(x)+1,Math.round(y))-.5})}}
+ BC={key,Z,cols,tufts,NB,st};return BC}
+
+/* ---------- 3D scene ---------- */
+function fishPts(f,key){const L=[],Rr=[],at=(u,w)=>{const x=f.x+f.c*u*f.FL-f.s*w*f.FL,y=f.y+f.s*u*f.FL+f.c*w*f.FL;terrain(x,y);return[x,y,BZ+.15]};
+ for(let i=0;i<=40;i++){const u=-.5+i/40,w=prof(u)[key];L.push(at(u,w));Rr.unshift(at(u,-w))}return{pts:L.concat(Rr),at}}
+function draw3D(g){const{D,h,P}=g,night=CK("nt"),wt=wet(D),turb=V("cy")/100;setCam(g);
+ LBG=night?"#0a1017":col["--card"];ctx.clearRect(0,0,VW,VH);if(night){ctx.fillStyle="#0a1017";ctx.fillRect(0,0,VW,VH)}
+ const lz=col["--laser"],sig=.5*Math.max(D+h,8)+6;
+ // bottom mesh, lit by the gig light at night
+ const M=bottomMesh(),qs=[];for(let i=0;i<M.NB;i++)for(let j=0;j<M.NB;j++){const q=[M.Z[i][j],M.Z[i+1][j],M.Z[i+1][j+1],M.Z[i][j+1]],ct=mul(add(q[0],q[2]),.5);qs.push({q,z:cz(ct),c:M.cols[i][j],ct})}
+ qs.sort((p,q)=>q.z-p.z);
+ for(const o of qs){let k=1;if(night){const dx=o.ct[0]-g.fm[0],dy=o.ct[1]-g.fm[1];k=.28+.9*Math.exp(-(dx*dx+dy*dy)/(2*sig*sig))}poly(o.q,rgb(o.c,k),1,rgb(o.c,k),.6)}
+ if(CK("gd"))for(let i=0;i<=M.NB;i+=2){const ri=[],rj=[];for(let j=0;j<=M.NB;j++){ri.push(M.Z[i][j]);rj.push(M.Z[j][i])}pline(ri,{c:col["--grid"],w:.6,a:.35});pline(rj,{c:col["--grid"],w:.6,a:.35})}
+ // grass tufts
+ for(const t of M.tufts)seg([t.x,t.y,t.z],[t.x+t.lx*2,t.y+t.lx,t.z+t.h],{c:night?"#2c4a24":"#4f7d3b",w:1.4,a:.85});
+ // crabs
+ for(const k of CRABS){const pts=[];for(let i=0;i<14;i++){const a=i/14*Math.PI*2,X=Math.cos(a)*k.size*.4,Y=Math.sin(a)*k.size*.2,x=k.x+X*k.c-Y*k.s,y=k.y+X*k.s+Y*k.c;terrain(x,y);pts.push([x,y,BZ+.3])}
+  poly(pts,night?"#3a4a4e":"#56696c",1);for(const L of k.legs){const p1=[k.x+L[0]*k.c-L[1]*k.s,k.y+L[0]*k.s+L[1]*k.c,0],p2=[k.x+L[2]*k.c-L[3]*k.s,k.y+L[2]*k.s+L[3]*k.c,0];terrain(p1[0],p1[1]);p1[2]=BZ+.2;terrain(p2[0],p2[1]);p2[2]=BZ+.2;seg(p1,p2,{c:L[5]===2?"#c4543f":"#4e76a0",w:1.2})}}
+ // flounder
+ const fk=night?.55:1;FISHES.forEach((f,i)=>{const fo=fishPts(f,"out"),fc=fishPts(f,"core");
+  poly(fo.pts,rgb(f.spc.base.map((v,q)=>v*.55+BASE[BT.type][q]*.45),fk),1);poly(fc.pts,rgb(f.spc.base,fk),1,rgb(f.spc.base,fk*.6));
+  f.spc.spots.forEach(([u,w])=>dotp(fc.at(u,w),2,rgb(f.spc.base,fk*.4)));[[-.405,.03],[-.375,.075]].forEach(([u,w])=>dotp(fc.at(u,w),1.8,"#111"));
+  if(i===g.tgt)poly(fo.pts,null,1,col["--acc"],1.5)});
+ // underwater: plumb line, fan sheets, lines on the bottom
+ seg([GX,GY,g.B0],[GX,GY,Math.max(D,g.B0)],{c:col["--mut"],dash:[3,4],a:.7});
+ if(CK("gh"))g.Sc.forEach((s,i)=>{seg(s,g.Gc[i],{c:col["--ghost"],w:1.5,dash:[3,4]});dotp(g.Gc[i],4,null,col["--ghost"])});
+ const sheetA=(night?.16:.1)+turb*.25;
+ g.fans.forEach(f=>{if(wt)for(let k=0;k<NF-1;k++)poly([f.S[k],f.S[k+1],f.F[k+1],f.F[k]],lz,sheetA);pline(f.F,{c:"rgba(60,255,100,.35)",w:8});pline(f.F,{c:lz,w:2.5})});
+ if(wt)g.Sc.forEach((s,i)=>seg(s,g.Fc[i],{c:lz,w:1.2,a:.8}));
+ seg(g.P0,g.P1,{c:col["--acc"],w:2.2,a:.95});dotp(g.P0,2.5,col["--acc"]);dotp(g.P1,2.5,col["--acc"]);
+ if(RU.on){const at=(al,ac)=>{const x=RU.x+RU.c*al-RU.s*ac,y=RU.y+RU.s*al+RU.c*ac;terrain(x,y);return[x,y,BZ+.25]},am="#ffba3c",o=RU.off;
+  seg(at(-8,o),at(8,o),{c:am,w:2});for(let k=-8;k<=8;k++)seg(at(k,o),at(k,o+(k%4===0?1.15:.6)),{c:am,w:1.2});
+  for(const e of[-8,8])seg(at(e,-o),at(e,o+1.7),{c:am,w:1.6,dash:[4,3]})}
+ // water: animated mesh
+ const subm=wt&&P[2]<D;if(subm)drawGig(g,night,lz,wt);
+ if(wt){const NM=24,step=2*WORLD/NM,Z=[];for(let i=0;i<=NM;i++){Z[i]=[];for(let j=0;j<=NM;j++){const x=-WORLD+i*step,y=-WORLD+j*step;surf(x,y);Z[i][j]=[x,y,D+SE]}}
+  [[0,0],[NM,0],[NM,NM],[0,NM]].forEach(([i,j])=>{const p=Z[i][j];terrain(p[0],p[1]);seg([p[0],p[1],BZ],p,{c:col["--water"],w:1,a:.6})});
+  const quads=[];for(let i=0;i<NM;i++)for(let j=0;j<NM;j++){const q=[Z[i][j],Z[i+1][j],Z[i+1][j+1],Z[i][j+1]];quads.push({q,z:cz(mul(add(q[0],q[2]),.5)),sl:(q[1][2]-q[0][2]+q[2][2]-q[3][2])/step})}
+  quads.sort((p,q)=>q.z-p.z);const wv0=hexv(col["--water"]),mk=Math.pow(turb,.7),wv=wv0.map((v,i)=>v+([118,80,42][i]-v)*mk),wa=(night?.18:.22)+turb*.3;
+  quads.forEach(o=>poly(o.q,rgb(wv,(night?.55:1)*(1+o.sl*.6)),wa));
+  if(SURF.on)for(let i=0;i<=NM;i+=2)for(let j=0;j<NM;j++){seg(Z[i][j],Z[i][j+1],{c:col["--water"],w:.7,a:.45});seg(Z[j][i],Z[j+1][i],{c:col["--water"],w:.7,a:.45})}
+  else{const tp=[Z[0][0],Z[NM][0],Z[NM][NM],Z[0][NM]];tp.forEach((p,i)=>seg(p,tp[(i+1)%4],{c:col["--water"],w:1.4,a:.9}))}}
+ if(!subm)drawGig(g,night,lz,wt);
+ // your eye
+ const Ey=g.eye,tt=(Ey[2]-D)/(Ey[2]-g.fm[2]),Ep=add(Ey,mul(sub(g.fm,Ey),tt));
+ seg(Ey,Ep,{c:col["--mut"],dash:[2,5],a:.8});dotp(Ey,5,col["--acc"]);label(Ey,"your eye",col["--mut"],8,4);
+ // labels
+ label(mid(g.P0,g.P1),g.Lc.toFixed(2)+" in",col["--acc"],0,22,true,"center");
+ if(wt)label([GX,GY,(D+g.B0)/2],"D "+(D-g.B0).toFixed(0)+"″",col["--mut"],-8,4,false,"right");
+ label([GX,GY,D+h/2],"h "+(h<0?"−"+(-h).toFixed(0):h.toFixed(0))+"″",col["--mut"],-8,4,false,"right")}
+function drawGig(g,night,lz,wt){const{D,P}=g;
+ seg([GX,GY,D],P,{c:col["--mut"],dash:[3,4],a:.7});
+ g.fans.forEach((f,i)=>{const q=g.e[i];if(f.sub)return;for(let k=0;k<NF-1;k++)poly([q,f.S[k],f.S[k+1]],lz,night?.2:.13);
+  if(wt)pline(f.S,{c:lz,w:1.5,a:.9});seg(q,f.S[0],{c:lz,w:1,a:.7});seg(q,f.S[NF-1],{c:lz,w:1,a:.7})});
+ seg(P,add(P,mul(g.up,SHAFT)),{c:night?"#c6d3e2":col["--gig"],w:6});
+ drawBox(g);
+ g.e.forEach(q=>dotp(add(q,mul(g.b,.3)),3,night?"#fff":col["--tx"]))}
+function drawBox(g){const L=d/2+1.2,Hb=4,Wb=1.6,pts=[];
+ for(const sa of[-L,L])for(const su of[0,Hb])for(const sc of[-Wb,Wb])pts.push(add(add(add(g.P,mul(g.ax,sa)),mul(g.up,su)),mul(g.c,sc)));
+ const faces=[[0,1,3,2,mul(g.ax,-1)],[4,6,7,5,g.ax],[0,4,5,1,mul(g.up,-1)],[2,3,7,6,g.up],[0,2,6,4,mul(g.c,-1)],[1,5,7,3,g.c]],bc=hexv(col["--box"]);
+ faces.map(f=>{const ctr=mul([0,1,2,3].reduce((s,i)=>add(s,pts[f[i]]),[0,0,0]),.25);return{f,z:cz(ctr),vis:dot(f[4],nrm(sub(C,ctr)))}})
+  .filter(o=>o.vis>0).sort((p,q)=>q.z-p.z).forEach(o=>poly(o.f.slice(0,4).map(i=>pts[i]),rgb(bc,.6+.5*o.vis)))}
+
+/* ---------- gigger's-eye view (ray traced) ----------
+   While the surface is moving or a control is being dragged, it renders at a reduced, adaptive resolution.
+   Otherwise it renders once at full screen resolution, and keeps that frame until something changes. */
+const off=document.createElement("canvas"),octx=off.getContext("2d");let EW=0,EH=0,img=null,EVW=600,EVH=340,EQ=1,LASTIN=0,EC={key:"",base:null,ray:null};
+function eyeKey(g){return[EW,EH,g.eye,g.fm,g.hdv,g.n,g.Lc,g.D,g.h,CK("nt"),CK("ov"),V("cy"),I.bt.value,V("bs"),V("bd"),V("br"),V("fl"),I.sp.value,V("nx"),V("nc"),V("s1"),V("s2"),V("yw"),RU.x,RU.y,RU.c,RU.off].join("|")}
+function aimThrough(g){const Ey=g.eye,tg=g.fm;let T=[tg[0],tg[1],tg[2]];if(!wet(g.D))return T;
+ for(let k=0;k<6;k++){const d=nrm(sub(T,Ey)),t=(Ey[2]-g.D)/-d[2],S=add(Ey,mul(d,t)),R2=refractV(d,[0,0,1]);hitBottom(S[0],S[1],S[2],R2[0],R2[1],R2[2]);const ex=tg[0]-HX,ey=tg[1]-HY;if(ex*ex+ey*ey<1e-6)break;T=[T[0]+ex,T[1]+ey,T[2]]}return T}
+function eyeParams(g){const night=CK("nt"),D=g.D,wt=wet(D),Ey=g.eye,tg=g.fm;
+ const f=nrm(sub(aimThrough(g),Ey)),cr0=cross(f,[0,0,1]),r=Math.hypot(...cr0)<1e-3?[1,0,0]:nrm(cr0),u=cross(r,f),fe=(EH/2)/Math.tan(14*R);
+ const cyv=V("cy"),turb=cyv/100,att=150/(1+cyv*.25),mk=Math.pow(turb,.7),mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*mk);
+ return{night,D,wt,Ey,tg,f,r,u,fe,turb,att,sky:night?[12,16,26]:[176,204,226],watC:night?mix([4,16,26],[30,21,12]):mix([46,116,126],[118,80,42]),
+  sig:.5*Math.max(D+g.h,8)+6,lsr:night?1:.6,lAtt:wt?Math.exp(-g.fanLw/att):1,sg:.02+turb*.02*g.fanLw/18,sg2:.45+turb*g.fanLw*.06,sct:(.012+turb*.05)*(night?1:.3),
+  RW:Math.max(.06,.55*Math.hypot(...sub(tg,Ey))/fe)}}
+/* water between the surface and what the ray hits, then the surface reflection */
+function waterTint(P,sx,sy,Lw,ci){let cr=CR_,cg=CG_,cb=CB_,wr=P.watC[0],wg=P.watC[1],wb=P.watC[2];
+ if(P.night){const qx=sx-P.tg[0],qy=sy-P.tg[1],pl=Math.exp(-(qx*qx+qy*qy)/(2*P.sig*P.sig))*(1+3*P.turb);wr*=1+pl;wg*=1+pl;wb*=1+pl}
+ const aT=1-Math.exp(-Lw/P.att);cr=cr*(1-aT)+wr*aT;cg=cg*(1-aT)+wg*aT;cb=cb*(1-aT)+wb*aT;
+ const q1=1-Math.max(0,ci),q2=q1*q1,Rf=.02+.98*q2*q2*q1;CR_=cr*(1-Rf)+P.sky[0]*Rf;CG_=cg*(1-Rf)+P.sky[1]*Rf;CB_=cb*(1-Rf)+P.sky[2]*Rf;return Rf}
+function shadeAll(g,P,store){const px=img.data,{D,wt,Ey,tg,f,r,u,fe,att,sky,sig,lsr,lAtt,sg,sg2,sct,RW}=P,eta=1/n,L0=g.lines[0],L1=g.lines[1],SH=g.sheets,FS=FISHES,CRB=CRABS;
+ let RY=null;if(store){if(!EC.ray||EC.ray.length!==EW*EH*8)EC.ray=new Float32Array(EW*EH*8);RY=EC.ray}
+ for(let j=0;j<EH;j++)for(let i=0;i<EW;i++){
+  const x=(i+.5-EW/2)/fe,y=(EH/2-j-.5)/fe;let dx=f[0]+r[0]*x+u[0]*y,dy=f[1]+r[1]*x+u[1]*y,dz=f[2]+r[2]*x+u[2]*y;const dl=Math.hypot(dx,dy,dz);dx/=dl;dy/=dl;dz/=dl;
+  let cr,cg,cb,rm=0;const k8=(j*EW+i),o=k8*4;if(RY)RY[k8*8+6]=-2;
+  if(dz>-.02){cr=sky[0];cg=sky[1];cb=sky[2]}
+  else{let sx=Ey[0],sy=Ey[1],sz=Ey[2],tx=dx,ty=dy,tz=dz,ci=1,rx=0,ry=0,rz=0;
+   if(wt){const t=hitT(sx,sy,sz,dx,dy,dz,D,.02);sx+=dx*t;sy+=dy*t;sz+=dz*t;
+    let nx=-SGX,ny=-SGY,nz=1;const nl=Math.hypot(nx,ny,nz);nx/=nl;ny/=nl;nz/=nl;
+    ci=-(nx*dx+ny*dy+nz*dz);const k=1-eta*eta*(1-ci*ci),m=eta*ci-Math.sqrt(Math.max(0,k));
+    tx=eta*dx+m*nx;ty=eta*dy+m*ny;tz=eta*dz+m*nz;rx=dx+2*ci*nx;ry=dy+2*ci*ny;rz=dz+2*ci*nz}
+   let Lw=hitBottom(sx,sy,sz,tx,ty,tz,.08,2);const bu=HX,bv=HY;
+   if(RY&&wt){const b=k8*8;RY[b]=sx;RY[b+1]=sy;RY[b+2]=sz;RY[b+3]=tx;RY[b+4]=ty;RY[b+5]=tz;RY[b+6]=ci;RY[b+7]=Lw}
+   {
+    // 16 in ruler laid on the bottom
+    if(RU.on){const qx=bu-RU.x,qy=bv-RU.y,al=qx*RU.c+qy*RU.s,ac=-qx*RU.s+qy*RU.c,aa=Math.abs(al),oo=RU.off;
+     if(aa<=8+RW){if(Math.abs(ac-oo)<RW)rm=1;else if(ac>oo&&ac<oo+1.2){const ri=Math.round(al),tl=ri%4===0?1.15:.6;if(Math.abs(al-ri)<RW&&ac<oo+tl)rm=1}}
+     if(Math.abs(aa-8)<RW*1.4&&ac>-oo&&ac<oo+1.7&&(ac>oo||((ac+40)%1.4)<.85))rm=1}
+    bottomColor(bu,bv);cr=CR_;cg=CG_;cb=CB_;const occ=OCC;let hit=false;
+    for(let q=0;q<FS.length&&!hit;q++){const F=FS[q],qx=bu-F.x,qy=bv-F.y;if(qx*qx+qy*qy>F.R2)continue;
+     if(fishShade((qx*F.c+qy*F.s)/F.FL,(-qx*F.s+qy*F.c)/F.FL,F.FL,F.spc,F.off,cr,cg,cb)){hit=true;cr=FC[0];cg=FC[1];cb=FC[2];if(occ){cr=cr*(1-occ)+GRASS[0]*occ;cg=cg*(1-occ)+GRASS[1]*occ;cb=cb*(1-occ)+GRASS[2]*occ}}}
+    for(let q=0;q<CRB.length&&!hit;q++){const K=CRB[q],qx=bu-K.x,qy=bv-K.y;if(qx*qx+qy*qy>K.R2)continue;
+     if(crabShade(qx*K.c+qy*K.s,-qx*K.s+qy*K.c,K)){hit=true;cr=FC[0];cg=FC[1];cb=FC[2];if(occ){cr=cr*(1-occ)+GRASS[0]*occ;cg=cg*(1-occ)+GRASS[1]*occ;cb=cb*(1-occ)+GRASS[2]*occ}}}
+    if(P.night){const qx=bu-tg[0],qy=bv-tg[1],Lt=.1+1.15*Math.exp(-(qx*qx+qy*qy)/(2*sig*sig));cr*=Lt;cg*=Lt;cb*=Lt}
+    // laser lines on the bottom
+    const qx=bu-tg[0],qy=bv-tg[1],fs=qx*g.hdv[0]+qy*g.hdv[1],fw=-qx*g.hdv[1]+qy*g.hdv[0];let core=0,halo=0;
+    for(const T of[L0,L1]){if(fw>T.lo-.5&&fw<T.hi+.5){const dd=fs-tAt(T,T.tab,fw);if(dd*dd<sg2*8){const fade=clamp(Math.min(fw-T.lo+.5,T.hi+.5-fw),0,1);core+=fade*Math.exp(-dd*dd/sg);halo+=fade*Math.exp(-dd*dd/sg2)*.2}}}
+    if(core+halo>0){const k2=.75*lAtt*lsr*(1-.85*occ);cr+=k2*(170*core+40*halo);cg+=k2*(560*core+255*halo);cb+=k2*(190*core+60*halo)}}
+   if(wt){
+    // laser light scattered where this ray crosses a fan sheet
+    let glow=0;for(const S of SH){const den=tx*S.n[0]+ty*S.n[1]+tz*S.n[2];if(Math.abs(den)<1e-3)continue;
+     const tp=((S.a[0]-sx)*S.n[0]+(S.a[1]-sy)*S.n[1]+(S.a[2]-sz)*S.n[2])/den;if(tp<=0||tp>=Lw)continue;
+     const X=sx+tx*tp-S.a[0],Y=sy+ty*tp-S.a[1],Z=sz+tz*tp-S.a[2],a=(X*S.ax[0]+Y*S.ax[1]+Z*S.ax[2])/S.len;if(a<=0||a>=1)continue;
+     const lat=Math.abs(X*S.sp[0]+Y*S.sp[1]+Z*S.sp[2]),hw=S.top*(1-a)+S.bot*a;if(lat>=hw)continue;const q=lat/hw;glow+=Math.min(6,1/Math.abs(den))*Math.exp(-tp/att)*(1-q*q*q*q)}
+    CR_=cr;CG_=cg;CB_=cb;const Rf=waterTint(P,sx,sy,Lw,ci);cr=CR_;cg=CG_;cb=CB_;
+    if(glow>0){const gk=sct*glow*(1-Rf);cr+=40*gk;cg+=255*gk;cb+=90*gk}}}
+  if(rm){cr=cr*.12+255*.88;cg=cg*.12+186*.88;cb=cb*.12+60*.88}
+  px[o]=cr;px[o+1]=cg;px[o+2]=cb;px[o+3]=255}}
+function drawEye(g){const busy=SURF.on||performance.now()-LASTIN<280,dpr=Math.min(2,window.devicePixelRatio||1);
+ const w=busy?Math.max(120,Math.min(360,Math.round(EVW/2.2*EQ))):Math.max(160,Math.min(760,Math.round(EVW*dpr))),hh=Math.round(w*EVH/EVW);
+ if(w!==EW||hh!==EH){EW=w;EH=hh;off.width=EW;off.height=EH;img=octx.createImageData(EW,EH);EC.key=""}
+ const P=eyeParams(g),cache=!busy,key=cache?eyeKey(g):"";
+ if(!cache){shadeAll(g,P,false);EC.key=""}
+ else{if(key!==EC.key){shadeAll(g,P,true);EC.key=key;EC.base=new Uint8ClampedArray(img.data)}else img.data.set(EC.base)}
+ octx.putImageData(img,0,0);ectx.imageSmoothingEnabled=true;ectx.imageSmoothingQuality="high";ectx.drawImage(off,0,0,EVW,EVH);return busy}
+
+/* ---------- readouts ---------- */
+let hist=[],LAST=null;
+const sgn=v=>(v<0?"−"+(-v).toFixed(0):v.toFixed(0));
+function judge(g){const f=FISHES[g.tgt];if(!f)return null;let ang=Math.abs(((f.hd-Math.atan2(g.n[1],g.n[0]))/R%180+180)%180);if(ang>90)ang=180-ang;
+ return{f,ang,FT:f.FL,proj:f.FL*Math.cos(ang*R),L:g.Lc,calm:g.Lcalm}}
+function readout(g){const th1=V("s1"),th2=V("s2"),v=sub(g.Fc[1],g.Fc[0]),L=g.Lc;
+ I.sdV.textContent=g.D?g.D+" in":"dry";I.shV.textContent=sgn(g.h)+" in"+(g.h>V("sh")+.5?"*":"");
+ I.s1V.textContent=th1+"°";I.s2V.textContent=th2+"°";I.ywV.textContent=V("yw").toFixed(1)+"°";
+ I.waV.textContent=(V("wa")&&SURF.chop<V("wa")/2-1e-9?(2*SURF.chop).toFixed(1)+" in*":V("wa").toFixed(1)+" in");I.wlV.textContent=V("wl")+" in";I.cyV.textContent=V("cy")+"%";
+ I.bsV.textContent=V("bs")+"°";I.bdV.textContent=V("bd")+"°";I.brV.textContent=V("br").toFixed(1)+" in";
+ I.flV.textContent=V("fl").toFixed(2)+" in";I.nxV.textContent=V("nx");I.ncV.textContent=V("nc");I.ehV.textContent=V("eh")+" in";I.ebV.textContent=V("eb")+" in";
+ I.L.textContent=fmt(L);I.Lf.textContent=fmt(g.Lcalm);
+ I.La.textContent=Math.abs(g.amax-g.amin)<.005?"constant":g.amin.toFixed(2)+" – "+fmt(g.amax);
+ hist.push({t:TIME,L});hist=hist.filter(x=>x.t>TIME-3||x===hist[hist.length-1]);
+ const lo=Math.min(...hist.map(x=>x.L)),hi=Math.max(...hist.map(x=>x.L));
+ I.Lr.textContent=SURF.on?lo.toFixed(2)+" – "+fmt(hi):"steady";
+ I.Ll.textContent=g.llen.map(x=>x.toFixed(1)).join(" and ")+" in long";
+ I.fo.textContent=g.tgt>=0?Math.abs(g.foff).toFixed(2)+" in":"–";
+ I.dg.textContent=wet(g.D)?(g.D-g.B0).toFixed(1)+" in":"dry";
+ I.hd.textContent=Math.abs(((Math.atan2(g.n[1],g.n[0])-g.yaw)/R+540)%360-180).toFixed(1)+"°";
+ const gm=mid(g.Gc[0],g.Gc[1]),fm=mid(g.Fc[0],g.Fc[1]);I.rs.textContent=!wet(g.D)?"none (dry)":g.subN===2?"none (underwater)":Math.hypot(gm[0]-fm[0],gm[1]-fm[1]).toFixed(1)+" in"+(g.subN===1?" (one laser under)":"");
+ // the call: with moving water it is judged against the range of gaps over the last 3 s, so it doesn't flicker
+ const J=judge(g),r1=v=>v.toFixed(1)+" in",span=SURF.on?lo.toFixed(1)+"–"+hi.toFixed(1)+" in":fmt(L);let cls,chip,head,body;
+ if(!J){cls="";chip="No fish";head="No flounder between the lines";body="Move the gig over a fish, or use “Line up on nearest fish”."}
+ else{const FL=J.proj,legal=J.FT>=LIMIT,fd=J.ang>=1?fmt(J.FT)+" fish at "+J.ang.toFixed(0)+"° only reaches "+fmt(FL)+" across the gap":fmt(J.FT)+" fish",
+   always=SURF.on?FL>=hi:FL>=L,never=SURF.on?FL<lo:FL<L,off=Math.abs(g.foff)>.5?" Fish is "+Math.abs(g.foff).toFixed(1)+" in off center.":"";
+  if(legal&&always){cls="v-ok";chip="Keep";head="Keep: legal fish spans the lines";body="A "+fd+" vs. a gap of "+span+"."+off}
+  else if(legal&&never){cls="v-warn";chip="Legal, missed";head="You’d release a legal fish";body="Gap "+span+"; a "+fd+" won’t span it."+off+
+   (J.ang>=3&&J.FT>=(SURF.on?lo:L)?" Line the bar up with the fish.":g.Lcalm>LIMIT+.05?" Tilt or the bottom is stretching the gap.":" Ripples are stretching the gap.")}
+  else if(legal){cls="v-warn";chip="Borderline";head="Legal, but spans the lines only at times";body="Ripples move the gap between "+span+"; a "+fd+" spans it only when it narrows. Wait for the lines to settle."+off}
+  else if(never){cls="v-ok";chip="Release";head="Release: short fish";body="A "+fd+" vs. a gap of "+span+". It doesn’t span the lines."}
+  else if(always){cls="v-bad";chip="Short, looks legal";head="Illegal keep: short fish looks legal";body="The gap is "+span+", under 16 in, so a "+fd+" spans it."}
+  else{cls="v-bad";chip="Short, looks legal";head="Short fish spans the lines at times";body="Ripples move the gap between "+span+". When it narrows, a "+fd+" spans it, which would keep a short fish."}}
+ const nm=meas.reduce((p,m)=>Math.abs(m[0]-th1)<Math.abs(p[0]-th1)?m:p);let t="";
+ if(th2===90&&Math.abs(nm[0]-th1)<=2){const pr=d/Math.cos(nm[0]*R),df=nm[1]-pr;t="Hand-measured in air at "+nm[0]+"°: "+nm[1]+" in ("+(df>=0?"+":"")+df.toFixed(2)+" in vs. prediction)."}
+ else if(th2!==90)t="Hand measurements were taken with θ₂ = 90° only.";
+ if(g.subN===1)t="One laser is underwater and one isn’t, so only one beam bends and the gap is off. "+t;
+ if(BT.tan&&wet(g.D))t="The bottom slopes "+V("bs")+"°, which changes the gap like tilt does. "+t;
+ // write the call only when it changes; once made, hold it at least half a second unless you changed something
+ const now=performance.now(),key=cls+"|"+head,fresh=now-LASTIN<400||hist.length<4||!ANIM;
+ if(key!==VD.key&&!fresh&&now-VD.t<500)return;
+ if(key===VD.key&&ANIM&&now-VD.w<500)return;
+ if(key!==VD.key){VD.key=key;VD.t=now}VD.w=now;
+ const html="<b>"+head+"</b>"+body;if(I.vd.innerHTML!==html){I.vd.className="verdict "+cls;I.vd.innerHTML=html}
+ if(I.chip.textContent!==chip){I.chip.className="chip "+cls;I.chip.textContent=chip}
+ if(I.ms.textContent!==t)I.ms.textContent=t;
+ holdHeight(I.vd);holdHeight(I.ms)}
+const VD={key:"",t:0,w:0};
+/* a box keeps the tallest height it has needed at this width, so text changes never shift the controls below it */
+function holdHeight(el){const w=el.clientWidth;if(el._w!==w){el._w=w;el._h=0;el.style.minHeight=""}const h=Math.ceil(el.getBoundingClientRect().height);if(h>(el._h||0)){el._h=h;el.style.minHeight=h+"px"}}
+
+
+/* ---------- presets, scenarios, link ---------- */
+const SFP={glassy:{wa:0},light:{wa:.6,wl:10},wind:{wa:2,wl:24},wake:{wa:.3,wl:10},rain:{wa:0}};
+const SCEN={calm:{sd:12,sh:14,s1:0,s2:90,yw:0,sf:"glassy",cy:10,bt:"sand",bs:0,br:.4,nt:true,au:true,nx:2,nc:1},
+ chop:{sd:30,sh:12,s1:18,s2:72,yw:0,sf:"wind",cy:25,bt:"sand",bs:3,bd:0,br:.6,au:true},
+ wake:{sd:24,sh:12,s1:5,s2:85,yw:0,sf:"wake",cy:20,bt:"sand",bs:0,au:true},
+ rain:{sd:8,sh:16,s1:0,s2:90,yw:0,sf:"rain",cy:15,bt:"sand",bs:0,au:true},
+ grass:{sd:20,sh:12,s1:5,s2:88,yw:0,sf:"light",cy:55,bt:"grass",bs:0,au:true},
+ under:{sd:24,sh:-6,s1:10,s2:85,yw:0,sf:"wind",cy:20,bt:"sand",bs:0,au:true},
+ shell:{sd:18,sh:12,s1:0,s2:90,yw:0,sf:"light",cy:10,bt:"shell",bs:8,bd:0,br:.3,au:true},
+ crowd:{sd:16,sh:12,s1:0,s2:90,yw:0,sf:"glassy",cy:10,bt:"sand",bs:0,nx:6,nc:3,au:false}};
+function applySet(o){for(const k in o){const el=I[k];if(!el)continue;if(el.type==="checkbox")el.checked=!!o[k];else el.value=o[k]}
+ if("sf"in o&&!("wa"in o)){const p=SFP[o.sf];for(const k in p)I[k].value=p[k]}
+ setBottom();setWaves();buildLife();hist=[];saveSoon();req()}
+I.sc.onchange=()=>{const s=SCEN[I.sc.value];if(!s)return;applySet(s);if(I.sc.value==="crowd"){GX=-40;GY=-30}I.sc.value=""};
+I.sf.onchange=()=>{const p=SFP[I.sf.value];for(const k in p)I[k].value=p[k];setWaves();hist=[];saveSoon();req()};
+const KEYS=["sd","sh","s1","s2","yw","sf","wa","wl","cy","bt","bs","bd","br","sp","fl","nx","nc","eh","eb","pp","sm","nt","gh","gd","au","ov"];
+let saveT=0;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(saveHash,300)}
+function saveHash(){const q=KEYS.map(k=>k+"="+(I[k].type==="checkbox"?(I[k].checked?1:0):encodeURIComponent(I[k].value)));
+ q.push("ord="+document.querySelector("input[name=ord]:checked").value,"gx="+GX.toFixed(1),"gy="+GY.toFixed(1),"tg="+TARGET);
+ try{history.replaceState(null,"","#"+q.join("&"))}catch(e){}}
+function loadHash(){const h=location.hash.slice(1);if(!h.includes("="))return;
+ for(const kv of h.split("&")){const[k,v]=kv.split("=");if(v===undefined)continue;const val=decodeURIComponent(v);
+  if(k==="ord"){const r=document.querySelector("input[name=ord][value='"+val+"']");if(r)r.checked=true}else if(k==="gx")GX=+val||0;else if(k==="gy")GY=+val||0;else if(k==="tg")TARGET=+val||0;
+  else if(I[k]&&KEYS.includes(k)){if(I[k].type==="checkbox")I[k].checked=val==="1";else I[k].value=val}}}
+function note(t){I.shMsg.textContent=t}
+I.cpy.onclick=()=>{saveHash();const u=location.href,fb=()=>{I.lnk.hidden=false;I.lnk.value=u;I.lnk.focus();I.lnk.select();note("Copy the link from the box. It reopens this exact setup.")};
+ try{navigator.clipboard.writeText(u).then(()=>note("Link copied. It reopens this exact setup."),fb)}catch(e){fb()}};
+I.shot.onclick=()=>{const g=LAST;if(!g)return;const W=cv.width,h1=cv.height,h2=Math.round(ev.height*W/ev.width),s=W/VW,cap=Math.round(48*s);
+ const c=document.createElement("canvas");c.width=W;c.height=h1+h2+cap;const x=c.getContext("2d");x.fillStyle=col["--card"];x.fillRect(0,0,c.width,c.height);
+ x.drawImage(cv,0,0);x.drawImage(ev,0,h1,W,h2);x.fillStyle=col["--tx"];x.font=Math.round(13*s)+"px system-ui,-apple-system,Segoe UI,Roboto,sans-serif";
+ x.fillText("Line spacing "+fmt(g.Lc)+" · depth "+(wet(g.D)?(g.D-g.B0).toFixed(0)+" in":"dry")+" · gig "+sgn(g.h)+" in · tilt "+V("s1")+"° / "+V("s2")+"° · "+I.sf.selectedOptions[0].text+" · "+I.bt.selectedOptions[0].text,12*s,h1+h2+30*s);
+ c.toBlob(b=>{if(!b){note("Couldn’t create the image.");return}const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="laser-gig-"+g.Lc.toFixed(2)+"in.png";document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);note("Image saved as "+a.download+".")},"image/png")};
+
+/* ---------- loop ---------- */
+let RU={on:false};
+function setRuler(g){const f=FISHES[g.tgt];RU=f?{on:CK("ov"),x:f.x,y:f.y,c:f.c,s:f.s,off:f.FL*.232+2}:{on:CK("ov"),x:g.fm[0],y:g.fm[1],c:g.n[0],s:g.n[1],off:6}}
+function render(){setBottom();ANIM=animating();prepRain();prepLife();const g=geo();LAST=g;setRuler(g);draw3D(g);
+ const t0=performance.now(),busy=drawEye(g),ms=performance.now()-t0;if(busy){if(ms>16&&EQ>.45)EQ*=.9;else if(ms<8&&EQ<1)EQ=Math.min(1,EQ*1.05)}readout(g)}
+function animating(){return CK("pp")&&SURF.on}
+let idleT=0;function touched(){LASTIN=performance.now();clearTimeout(idleT);idleT=setTimeout(req,320)}
+document.addEventListener("input",touched,true);document.addEventListener("change",touched,true);
+let raf=0,last=0;
+function loop(now){raf=0;const dt=last?Math.min(.05,(now-last)/1000):0;last=now;TIME+=dt*(CK("sm")?.25:1);render();if(ANIM)raf=requestAnimationFrame(loop);else last=0}
+function req(){if(!raf)raf=requestAnimationFrame(loop)}
+function resize(){VW=cv.clientWidth;VH=Math.round(clamp(VW*.58,300,520));cv.style.height=VH+"px";
+ EVW=ev.clientWidth;EVH=Math.round(clamp(EVW*.56,200,400));ev.style.height=EVH+"px";
+ const dpr=window.devicePixelRatio||1;[[cv,ctx,VW,VH],[ev,ectx,EVW,EVH]].forEach(([c,x,w,h])=>{c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);x.setTransform(dpr,0,0,dpr,0,0)});req()}
+new ResizeObserver(resize).observe(cv);
+
+/* ---------- interaction ---------- */
+function pickBottom(cx,cy){const rc=cv.getBoundingClientRect(),x=cx-rc.left,y=cy-rc.top,dir=nrm(add(add(fw,mul(rt,(x-VW/2)/FOC)),mul(uv,-(y-VH*.5)/FOC)));
+ if(dir[2]>-1e-3)return null;let t=C[2]/-dir[2];for(let k=0;k<4;k++){terrain(C[0]+dir[0]*t,C[1]+dir[1]*t);t=(C[2]-BZ)/-dir[2]}return[C[0]+dir[0]*t,C[1]+dir[1]*t]}
+function moveGig(x,y,center=true){touched();if(center&&LAST){x-=LAST.fm[0]-GX;y-=LAST.fm[1]-GY}GX=clamp(x,-WORLD-40,WORLD+40);GY=clamp(y,-WORLD-40,WORLD+40);I.au.checked=false;hist=[];saveSoon();req()}
+let moveMode=false;
+I.mv.onclick=()=>{moveMode=!moveMode;I.mv.setAttribute("aria-pressed",moveMode);cv.classList.toggle("moving",moveMode)};
+const ptrs=new Map();let pinch0=0,zoom0=1,drag=null;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===1)drag={t:performance.now(),moved:0,gig:moveMode||e.shiftKey};
+ if(ptrs.size===2){const[p,q]=[...ptrs.values()];pinch0=Math.hypot(p[0]-q[0],p[1]-q[1]);zoom0=cam.zoom;drag=null}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const[px,py]=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===1&&drag){drag.moved+=Math.abs(e.clientX-px)+Math.abs(e.clientY-py);
+  if(drag.gig){const p=pickBottom(e.clientX,e.clientY);if(p)moveGig(p[0],p[1])}
+  else{cam.az-=(e.clientX-px)*.008;cam.el=clamp(cam.el+(e.clientY-py)*.008,2*R,89*R);req()}}
+ else if(ptrs.size===2&&pinch0){const[p,q]=[...ptrs.values()];cam.zoom=clamp(zoom0*pinch0/Math.hypot(p[0]-q[0],p[1]-q[1]),.3,4);req()}});
+const pup=e=>{if(drag&&!drag.gig&&drag.moved<6&&performance.now()-drag.t<400&&ptrs.size===1){const p=pickBottom(e.clientX,e.clientY);if(p)moveGig(p[0],p[1])}
+ ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;if(!ptrs.size)drag=null};
+cv.addEventListener("pointerup",pup);cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);drag=null});
+cv.addEventListener("wheel",e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*Math.exp(e.deltaY*.001),.3,4);req()},{passive:false});
+cv.addEventListener("keydown",e=>{const st=e.shiftKey?3:.5,a=LAST?LAST.n:[1,0],mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,st],ArrowDown:[0,-st]}[e.key];
+ if(mv){e.preventDefault();moveGig(GX+a[0]*mv[0]-a[1]*mv[1],GY+a[1]*mv[0]+a[0]*mv[1],false);return}
+ if(e.key==="["||e.key==="]"){e.preventDefault();I.yw.value=clamp(V("yw")+(e.key==="]"?1:-1)*(e.shiftKey?5:1),-90,90);touched();hist=[];saveSoon();req()}});
+let tween=0;
+function goTo(v){const T=PRESETS[v],a0=cam.az,e0=cam.el,z0=cam.zoom;let da=T.az-a0;da=((da+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
+ const t0=performance.now(),id=++tween,reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;(function step(now){if(id!==tween)return;const k=reduce?1:Math.min(1,(now-t0)/450),s=k*k*(3-2*k);cam.az=a0+da*s;cam.el=e0+(T.el-e0)*s;cam.zoom=z0+(1-z0)*s;req();if(k<1)requestAnimationFrame(step)})(t0)}
+document.querySelectorAll(".views button[data-v]").forEach(b=>b.onclick=()=>goTo(b.dataset.v));
+function nearestFish(p){let best=0,bd=1e9;FISHES.forEach((f,i)=>{const dd=Math.hypot(f.x-p[0],f.y-p[1]);if(dd<bd){bd=dd;best=i}});return best}
+const wrap90=a=>((a+90)%180+180)%180-90;
+I.snap.onclick=()=>{if(!LAST)return;TARGET=nearestFish(LAST.fm);const f=FISHES[TARGET];I.au.checked=true;let yw=wrap90(f.hd/R);I.yw.value=yw.toFixed(1);
+ setBottom();prepLife();for(let k=0;k<6;k++){const g=geo(),err=wrap90(Math.atan2(g.n[1],g.n[0])/R-f.hd/R);if(Math.abs(err)<.05)break;yw=wrap90(yw-err);I.yw.value=yw.toFixed(1)}
+ touched();hist=[];saveSoon();req()};
+I.au.addEventListener("change",()=>{if(I.au.checked&&LAST)TARGET=nearestFish(LAST.fm)});
+["sd","sh","wa","wl"].forEach(k=>I[k].addEventListener("input",()=>{setWaves();hist=[];saveSoon();req()}));
+["nx","nc","fl"].forEach(k=>I[k].addEventListener("input",()=>{buildLife();hist=[];saveSoon();req()}));
+["s1","s2","yw","cy","bs","bd","br","ov","eh","eb","gh","gd","nt","pp","sm","au"].forEach(k=>I[k].addEventListener("input",()=>{if(["s1","s2","yw","bs","bd","br"].includes(k))hist=[];saveSoon();req()}));
+I.bt.addEventListener("change",()=>{saveSoon();req()});I.sp.addEventListener("change",()=>{buildLife();saveSoon();req()});
+document.querySelectorAll("input[name=ord]").forEach(i=>i.addEventListener("change",()=>{hist=[];saveSoon();req()}));
+I.lk.onchange=()=>{I.sd.disabled=I.sh.disabled=I.lk.checked};
+const tabs=[...document.querySelectorAll("[role=tab]")];
+function selTab(t,focus){tabs.forEach(b=>{const on=b===t;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1;I[b.getAttribute("aria-controls")].hidden=!on});if(focus)t.focus();try{localStorage.setItem("gigTab",t.id)}catch(e){}}
+tabs.forEach((b,k)=>{b.onclick=()=>selTab(b);b.onkeydown=e=>{const m={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(m){e.preventDefault();selTab(tabs[(k+m+tabs.length)%tabs.length],true)}else if(e.key==="Home"){e.preventDefault();selTab(tabs[0],true)}else if(e.key==="End"){e.preventDefault();selTab(tabs[tabs.length-1],true)}}});
+try{const t=I[localStorage.getItem("gigTab")];if(t)selTab(t)}catch(e){}
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>{readCols();req()});
+loadHash();readCols();setBottom();setWaves();buildLife();resize();
+</script></body></html>
